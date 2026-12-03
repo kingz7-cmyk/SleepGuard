@@ -1,0 +1,19 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - name: 编译通用二进制
+        run: UNIVERSAL=1 ./scripts/build-app.sh
+      - name: 校验产物
+        run: |
+          lipo -archs build/SleepGuard.app/Contents/MacOS/SleepGuard
+          codesign -dv build/SleepGuard.app 2>&1 | head -3
