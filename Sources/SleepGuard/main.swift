@@ -50,12 +50,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var lastAttempt: Date?
     private var attemptTimes: [Date] = []
     private var activeStreak = 0
+    private var aliveSince: Date?
     private var timer: Timer?
+
+    // 倒计时
+    private var countdownPanel: NSPanel?
+    private var countdownTimer: Timer?
+    private var countdownLabel: NSTextField?
+    private var countdownLeft = 5
     private let watchQueue = DispatchQueue(label: "com.zhuyi.sleepguard.watch", qos: .utility)
 
     private let idleNeed: TimeInterval = 240     // 键鼠静止多久才补睡
     private let gap: TimeInterval = 300          // 两次尝试最小间隔
     private let maxPerHour = 6                   // 每小时最多补睡次数
+    private let presenceTTL: TimeInterval = 1800 // 屏幕连续亮 30 分钟，视为有人在场，解除守护
     private let activeSec: TimeInterval = 60     // 活跃判定阈值
     private let activeChecks = 3                 // 连续几次活跃就自动解除
 
@@ -180,9 +188,89 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: - 主动睡眠
 
     private func forceSleep() {
+        if countdownPanel != nil {
+            cancelCountdown()
+            return
+        }
         applyMode(.idle)
+        startCountdown()
+    }
+
+    private func startCountdown() {
+        countdownLeft = 5
+
+        let panel = NSPanel(
+            contentRect: NSRect(x: 0, y: 0, width: 280, height: 120),
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: false
+        )
+        panel.level = .floating
+        panel.isOpaque = false
+        panel.backgroundColor = NSColor.windowBackgroundColor.withAlphaComponent(0.96)
+        panel.hasShadow = true
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+
+        let content = NSView(frame: panel.contentView!.bounds)
+        content.autoresizingMask = [.width, .height]
+
+        let label = NSTextField(labelWithString: "5 秒后进入睡眠")
+        label.font = NSFont.systemFont(ofSize: 20, weight: .semibold)
+        label.alignment = .center
+        label.frame = NSRect(x: 0, y: 62, width: 280, height: 30)
+        content.addSubview(label)
+        countdownLabel = label
+
+        let hint = NSTextField(labelWithString: "再点一次菜单栏图标，或按「取消」")
+        hint.font = NSFont.systemFont(ofSize: 12)
+        hint.textColor = .secondaryLabelColor
+        hint.alignment = .center
+        hint.frame = NSRect(x: 0, y: 38, width: 280, height: 18)
+        content.addSubview(hint)
+
+        let cancel = NSButton(title: "取消", target: self, action: #selector(cancelCountdown))
+        cancel.bezelStyle = .rounded
+        cancel.frame = NSRect(x: 100, y: 6, width: 80, height: 28)
+        content.addSubview(cancel)
+
+        panel.contentView = content
+        panel.center()
+        panel.orderFrontRegardless()
+        countdownPanel = panel
+
+        let t = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
+            self?.countdownStep()
+        }
+        RunLoop.main.add(t, forMode: .common)
+        countdownTimer = t
+    }
+
+    private func countdownStep() {
+        countdownLeft -= 1
+        if countdownLeft <= 0 {
+            finishCountdown()
+            return
+        }
+        countdownLabel?.stringValue = "\(countdownLeft) 秒后进入睡眠"
+    }
+
+    @objc private func cancelCountdown() {
+        cancelCountdownPanel()
+        refreshStatusItem()
+    }
+
+    private func cancelCountdownPanel() {
+        countdownTimer?.invalidate()
+        countdownTimer = nil
+        countdownPanel?.close()
+        countdownPanel = nil
+        countdownLabel = nil
+    }
+
+    private func finishCountdown() {
+        cancelCountdownPanel()
         arm()
-        watchQueue.asyncAfter(deadline: .now() + 1.2) {
+        watchQueue.asyncAfter(deadline: .now() + 0.3) {
             self.runProcess("/usr/bin/pmset", ["sleepnow"])
         }
     }
@@ -194,6 +282,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         lastAttempt = nil
         attemptTimes = []
         activeStreak = 0
+        aliveSince = nil
         appendLog("arm")
         startTimer()
         refreshStatusItem()
@@ -205,6 +294,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         lastAttempt = nil
         attemptTimes = []
         activeStreak = 0
+        aliveSince = nil
         timer?.invalidate()
         timer = nil
         if writeLog { appendLog("disarm\t\(reason)") }
@@ -223,6 +313,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func tick() {
         guard armedAt != nil else { return }
+
+        // 屏幕亮着：视为有人在场，只累计时长，不读 ioreg，几乎零开销
+        if CGDisplayIsAsleep(CGMainDisplayID()) == 0 {
+            if aliveSince == nil { aliveSince = Date() }
+            if let since = aliveSince, Date().timeIntervalSince(since) >= presenceTTL {
+                disarm("display-on")
+            }
+            return
+        }
+        aliveSince = nil
 
         watchQueue.async {
             let idle = Self.hidIdleSeconds()
@@ -243,6 +343,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
         activeStreak = 0
+        aliveSince = nil
 
         guard idle >= idleNeed else { return }
 
