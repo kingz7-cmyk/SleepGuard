@@ -1,4 +1,5 @@
 import AppKit
+import CoreGraphics
 
 enum Mode: Int {
     case idle = 0
@@ -244,6 +245,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         activeStreak = 0
 
         guard idle >= idleNeed else { return }
+
+        // 屏幕还亮着 → 视为有人在看（追剧、读文档都不碰键鼠），绝不动手
+        guard CGDisplayIsAsleep(CGMainDisplayID()) != 0 else { return }
         if let last = lastAttempt, Date().timeIntervalSince(last) < gap { return }
 
         attemptTimes = attemptTimes.filter { Date().timeIntervalSince($0) < 3600 }
