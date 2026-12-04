@@ -50,7 +50,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var lastAttempt: Date?
     private var attemptTimes: [Date] = []
     private var activeStreak = 0
-    private var aliveSince: Date?
+    private var awakeAccum: TimeInterval = 0
     private var timer: Timer?
 
     // 倒计时
@@ -282,7 +282,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         lastAttempt = nil
         attemptTimes = []
         activeStreak = 0
-        aliveSince = nil
+        awakeAccum = 0
         appendLog("arm")
         startTimer()
         refreshStatusItem()
@@ -294,7 +294,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         lastAttempt = nil
         attemptTimes = []
         activeStreak = 0
-        aliveSince = nil
+        awakeAccum = 0
         timer?.invalidate()
         timer = nil
         if writeLog { appendLog("disarm\t\(reason)") }
@@ -314,41 +314,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func tick() {
         guard armedAt != nil else { return }
 
-        // 屏幕亮着：视为有人在场，只累计时长，不读 ioreg，几乎零开销
-        if CGDisplayIsAsleep(CGMainDisplayID()) == 0 {
-            if aliveSince == nil { aliveSince = Date() }
-            if let since = aliveSince, Date().timeIntervalSince(since) >= presenceTTL {
-                disarm("display-on")
-            }
-            return
-        }
-        aliveSince = nil
+        // 进程内直接读键鼠空闲，不再起 ioreg 子进程
+        let idle = Self.idleSeconds()
 
-        watchQueue.async {
-            let idle = Self.hidIdleSeconds()
-            DispatchQueue.main.async { [weak self] in
-                guard let self, self.armedAt != nil else { return }
-                self.handle(idle: idle)
-            }
-        }
-    }
-
-    private func handle(idle: TimeInterval) {
-        // 连续多次看到有人操作 → 你回来了，自动解除
+        // 有人在操作 → 连续计数，攒够就解除（屏幕亮不亮都判断）
         if idle < activeSec {
             activeStreak += 1
             if activeStreak >= activeChecks {
                 disarm("activity")
+                return
+            }
+        } else {
+            activeStreak = 0
+        }
+
+        // 屏幕亮着 → 不补睡；累计「亮着的时长」，攒够也解除
+        if CGDisplayIsAsleep(CGMainDisplayID()) == 0 {
+            awakeAccum += 120
+            if awakeAccum >= presenceTTL {
+                disarm("display-on")
             }
             return
         }
-        activeStreak = 0
-        aliveSince = nil
 
         guard idle >= idleNeed else { return }
-
-        // 屏幕还亮着 → 视为有人在看（追剧、读文档都不碰键鼠），绝不动手
-        guard CGDisplayIsAsleep(CGMainDisplayID()) != 0 else { return }
         if let last = lastAttempt, Date().timeIntervalSince(last) < gap { return }
 
         attemptTimes = attemptTimes.filter { Date().timeIntervalSince($0) < 3600 }
@@ -370,35 +359,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         try? p.run()
     }
 
-    /// 读取键鼠空闲秒数；先按类过滤（几十毫秒），失败再回退到全量导出
-    private static func hidIdleSeconds() -> TimeInterval {
-        if let ns = idleNanoseconds(classFiltered: true) {
-            return TimeInterval(ns) / 1_000_000_000
-        }
-        if let ns = idleNanoseconds(classFiltered: false) {
-            return TimeInterval(ns) / 1_000_000_000
-        }
-        return 0
-    }
-
-    private static func idleNanoseconds(classFiltered: Bool) -> UInt64? {
-        let p = Process()
-        p.executableURL = URL(fileURLWithPath: "/usr/sbin/ioreg")
-        p.arguments = classFiltered ? ["-r", "-l", "-c", "IOHIDSystem"] : ["-l"]
-        let pipe = Pipe()
-        p.standardOutput = pipe
-        do { try p.run() } catch { return nil }
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        p.waitUntilExit()
-
-        guard let text = String(data: data, encoding: .utf8) else { return nil }
-        for line in text.split(separator: "\n") where line.contains("HIDIdleTime") {
-            let parts = line.split(separator: "=")
-            guard parts.count >= 2 else { continue }
-            let value = parts[1].trimmingCharacters(in: .whitespaces)
-            if let ns = UInt64(value) { return ns }
-        }
-        return nil
+    /// 进程内读取键鼠空闲秒数（CoreGraphics，无子进程、无额外权限）
+    private static func idleSeconds() -> TimeInterval {
+        let anyInput = CGEventType(rawValue: ~0)!
+        let t = CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: anyInput)
+        return max(0, t)
     }
 
     private func appendLog(_ line: String) {
