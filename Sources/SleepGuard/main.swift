@@ -167,6 +167,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 NSSound.beep()
             }
         }
+        if m == .ai {
+            // AI 跑任务时不需要看屏幕，切到该模式立刻熄屏（不等到 10 分钟自动熄灭）
+            runProcess("/usr/bin/pmset", ["displaysleepnow"])
+        }
         refreshStatusItem()
     }
 
