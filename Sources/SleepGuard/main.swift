@@ -51,6 +51,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var attemptTimes: [Date] = []
     private var activeStreak = 0
     private var awakeAccum: TimeInterval = 0
+    private var presenceStreak = 0
     private var timer: Timer?
 
     // 倒计时
@@ -63,7 +64,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let idleNeed: TimeInterval = 240     // 键鼠静止多久才补睡
     private let gap: TimeInterval = 300          // 两次尝试最小间隔
     private let maxPerHour = 6                   // 每小时最多补睡次数
-    private let presenceTTL: TimeInterval = 1800 // 屏幕连续亮 30 分钟，视为有人在场，解除守护
+    private let presenceTTL: TimeInterval = 1800 // 有人在场的亮屏时间累计 30 分钟，解除守护
+    private let presentSec: TimeInterval = 300   // 5 分钟内有输入，才算「人在」
+    private let presenceChecks = 2               // 连续几次算在场，滤掉误触唤醒
     private let activeSec: TimeInterval = 60     // 活跃判定阈值
     private let activeChecks = 3                 // 连续几次活跃就自动解除
 
@@ -283,6 +286,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         attemptTimes = []
         activeStreak = 0
         awakeAccum = 0
+        presenceStreak = 0
         appendLog("arm")
         startTimer()
         refreshStatusItem()
@@ -295,6 +299,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         attemptTimes = []
         activeStreak = 0
         awakeAccum = 0
+        presenceStreak = 0
         timer?.invalidate()
         timer = nil
         if writeLog { appendLog("disarm\t\(reason)") }
@@ -328,14 +333,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             activeStreak = 0
         }
 
-        // 屏幕亮着 → 不补睡；累计「亮着的时长」，攒够也解除
+        // 屏幕亮着 → 不补睡；只累计「确实有人在」的亮屏时间，攒够 30 分钟解除
         if CGDisplayIsAsleep(CGMainDisplayID()) == 0 {
-            awakeAccum += 120
+            if idle < presentSec { presenceStreak += 1 } else { presenceStreak = 0 }
+            if presenceStreak >= presenceChecks { awakeAccum += 120 }
             if awakeAccum >= presenceTTL {
                 disarm("display-on")
+                return
             }
             return
         }
+        presenceStreak = 0
 
         guard idle >= idleNeed else { return }
         if let last = lastAttempt, Date().timeIntervalSince(last) < gap { return }
