@@ -15,9 +15,16 @@ jobs:
       - name: 编译通用二进制 · Build universal binary
         run: UNIVERSAL=1 ./scripts/build-app.sh
       - name: 打包 · Package
-        run: ditto -c -k --keepParent build/SleepGuard.app SleepGuard.zip
+        run: |
+          mkdir -p dist/SleepGuard
+          ditto build/SleepGuard.app dist/SleepGuard/SleepGuard.app
+          install -m 755 scripts/install.command dist/SleepGuard/install.command
+          find dist -name '._*' -delete
+          find dist -name '.__*' -delete
+          (cd dist && ditto -c -k --keepParent SleepGuard SleepGuard.zip)
+          unzip -l dist/SleepGuard.zip | head -20
       - name: 发布 · Publish release
         uses: softprops/action-gh-release@v2
         with:
-          files: SleepGuard.zip
+          files: dist/SleepGuard.zip
           generate_release_notes: true

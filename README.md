@@ -57,20 +57,41 @@
 
 ## 安装 · Installation
 
-**方式一：下载 Release（推荐）· Option 1: Download a Release (recommended)**
+Release 里的 `SleepGuard.zip` 解压后是一个 `SleepGuard` 文件夹，里面有两个文件：`SleepGuard.app` 和 `install.command`。两种用法任选其一。
 
-1. 从 Releases 下载 `SleepGuard.zip`，解压得到 `SleepGuard.app`；
-   *Download `SleepGuard.zip` from Releases and unzip it to get `SleepGuard.app`.*
-2. 拖到 `/Applications`；
-   *Drag it into `/Applications`.*
-3. 首次打开时右键点击图标 → 「打开」（应用未做 Apple 公证，会被 Gatekeeper 拦一次）。
-   *On first launch, right-click the icon → "Open" (the app is not notarized, so Gatekeeper will block it once).*
+*The `SleepGuard.zip` release unzips into a `SleepGuard` folder containing two files: `SleepGuard.app` and `install.command`. Pick either method below.*
 
-这种方式不会自动配置开机自启，需要的话见下一节。
+### 方式 A：手动安装 · Option A: Manual install
 
-*This method doesn't set up launch at login; see the next section if you want it.*
+适合只想快速用起来、不需要开机自启的人。
 
-**方式二：源码编译 + 自动安装 · Option 2: Build from source and install**
+*For people who just want to use the app and don't need launch at login.*
+
+1. 把 `SleepGuard.app` 拖进「应用程序」（`/Applications`）。
+   *Drag `SleepGuard.app` into `/Applications`.*
+2. 首次打开会被 Gatekeeper 拦截（应用是 ad-hoc 签名，未做 Apple 公证）：
+   - **macOS 13 / 14**：在应用上**右键 → 打开**，弹窗里再点「打开」；
+   - **macOS 15 及以上**：右键可能被直接拦掉，需要打开 **系统设置 → 隐私与安全性**，拉到页面底部，找到被阻止的 SleepGuard 提示，点「仍要打开」，再按提示验证指纹或密码；
+   - 或者打开终端执行：`xattr -d com.apple.quarantine /Applications/SleepGuard.app`。
+   *First launch is blocked by Gatekeeper (ad-hoc signed, not notarized). On macOS 13/14: right-click → Open, then Open again. On macOS 15+: go to System Settings → Privacy & Security, scroll to the bottom, find the blocked SleepGuard notice, click "Open Anyway", and authenticate. Or run `xattr -d com.apple.quarantine /Applications/SleepGuard.app`.*
+3. 这种方式**不会配置开机自启**，需要开机自启请用方式 B 或方式 C。
+   *This method does not set up launch at login — use Option B or C if you want it.*
+
+### 方式 B：双击脚本一键安装（含开机自启）· Option B: One-click installer script (includes launch at login)
+
+1. 双击 `install.command`。
+   *Double-click `install.command`.*
+2. **弹出来的终端窗口是什么？** 不是让你敲命令——这个窗口只是脚本自动执行时的“进度显示器”，全程不需要输入任何命令或密码。它会依次完成：退出旧版本 → 把 `SleepGuard.app` 装进 `/Applications`（没有写入权限时自动改到 `~/Applications`）→ 清除下载隔离属性 → 写入开机自启配置（`~/Library/LaunchAgents/com.zhuyi.sleepguard.plist`）→ 启动应用。看到「✅ 安装完成」后，按任意键即可关闭窗口。
+   *What is that Terminal window? You don't type anything — it is just a progress display while the script runs, and it never asks for a password. It quits any running copy, installs `SleepGuard.app` into `/Applications` (or `~/Applications` if not writable), clears the quarantine attribute, writes the launch-at-login plist, and opens the app. When you see "✅ 安装完成", press any key to close the window.*
+3. **如果 `install.command` 被拦截**（提示「无法打开，因为来自身份不明的开发者」或「无法验证开发者」）：
+   - **macOS 13 / 14**：在 `install.command` 上**右键 → 打开**，弹窗里再点「打开」；
+   - **macOS 15 及以上**：如果右键打不开，去 **系统设置 → 隐私与安全性**，拉到页面底部找到被阻止的提示，点「仍要打开」，然后重新双击 `install.command`；
+   - 也可以在终端里执行 `chmod +x install.command && xattr -d com.apple.quarantine install.command` 后重试。
+   *If `install.command` is blocked ("unidentified developer"): right-click → Open, then Open again on macOS 13/14; on macOS 15+ use System Settings → Privacy & Security → Open Anyway. Or run `chmod +x install.command && xattr -d com.apple.quarantine install.command` in Terminal.*
+4. 如果窗口提示找不到 `SleepGuard.app`，说明解压不完整，或 `install.command` 和 `SleepGuard.app` 不在同一个文件夹里——请把 zip 整个重新解压一次（不要在压缩包里直接双击运行）。
+   *If the script says `SleepGuard.app` not found, re-extract the whole zip; both files must sit in the same folder — don't run it from inside the zip preview.*
+
+### 方式 C：源码编译 + 自动安装 · Option C: Build from source and install
 
 ```bash
 git clone https://github.com/kingz7-cmyk/SleepGuard.git
@@ -82,7 +103,7 @@ make install
 
 *`make install` builds the app, installs it to `/Applications` (or `~/Applications` without permission), clears the quarantine attribute, writes the launch-at-login LaunchAgent and starts it.*
 
-**方式三：只编译不安装 · Option 3: Build only**
+### 方式 D：只编译不安装 · Option D: Build only
 
 ```bash
 make app          # 产物在 build/SleepGuard.app · output: build/SleepGuard.app
