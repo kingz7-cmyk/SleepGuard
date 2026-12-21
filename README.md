@@ -1,12 +1,12 @@
 # SleepGuard · 睡眠守护
 
-一个常驻菜单栏的小工具：**左键一键让 Mac 入睡并自动守护，右键切换三种常驻模式（能工智人使用中 / 人工智能使用中 / 该休息一会儿了）**。
+SleepGuard 是一款常驻 macOS 菜单栏的睡眠守护工具：**左键点击即可进入睡眠并启动内置守护，在机器被意外唤醒后自动补发睡眠请求，避免因反复唤醒导致整夜无眠；右键可切换三种常驻模式（能工智人使用中 / 人工智能使用中 / 该休息一会儿了）。**
 
-*A tiny menu-bar utility: **left-click to put your Mac to sleep with a built-in sleep guard, right-click to switch between three persistent modes (Working / AI Running / Resting)** — so it stays asleep.*
+*A macOS menu-bar sleep utility: **left-click to go to sleep and arm a built-in guard that puts the Mac back to sleep after accidental wake-ups — so one stray wake-up doesn't cost you the whole night. Right-click to switch between three persistent modes (Working / AI Running / Resting).**
 
-很多机器不是「不会睡」，而是睡下之后被键盘、触摸板、蓝牙设备反复叫醒。SleepGuard 做了两件事——把该挡的休眠挡住，被叫醒之后自己再睡回去。
+许多 Mac 并非无法入睡，而是入睡后被键盘、触摸板或蓝牙设备反复唤醒。SleepGuard 提供两层保障：在需要时阻止睡眠，并在意外唤醒后自动补睡。
 
-*Many Macs don't fail to sleep — they get woken up again and again by keyboards, trackpads and Bluetooth devices. SleepGuard does two things: blocks sleep when you need the Mac awake, and puts it back to sleep after it gets woken up.*
+*Many Macs don't fail to sleep — they keep getting woken up by keyboards, trackpads or Bluetooth devices. SleepGuard covers both sides: it blocks sleep when the Mac should stay awake, and puts it back to sleep after accidental wake-ups.*
 
 ![菜单栏图标 · Menu bar screenshot](docs/screenshot.png)
 
