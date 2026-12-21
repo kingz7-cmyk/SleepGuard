@@ -1,8 +1,8 @@
 # SleepGuard · 睡眠守护
 
-SleepGuard 是一款常驻 macOS 菜单栏的睡眠守护工具：**左键点击即可进入睡眠并启动内置守护，在机器被意外唤醒后自动补发睡眠请求，避免因反复唤醒导致整夜无眠；右键可切换三种常驻模式（能工智人使用中 / 人工智能使用中 / 该休息一会儿了）。**
+SleepGuard 是一款常驻 macOS 菜单栏的睡眠守护工具：**左键点击即可进入睡眠并启动内置守护，在机器被意外唤醒后自动补发睡眠请求，避免因反复唤醒导致整夜无眠；右键可在三种情景模式间切换（能工智人使用中 / 人工智能使用中 / 该休息一会儿了）。**
 
-*A macOS menu-bar sleep utility: **left-click to go to sleep and arm a built-in guard that puts the Mac back to sleep after accidental wake-ups — so one stray wake-up doesn't cost you the whole night. Right-click to switch between three persistent modes (Working / AI Running / Resting).**
+*A macOS menu-bar sleep utility: **left-click to go to sleep and arm a built-in guard that puts the Mac back to sleep after accidental wake-ups — so one stray wake-up doesn't cost you the whole night. Right-click to switch between three scene profiles (Working / AI Running / Resting).**
 
 许多 Mac 并非无法入睡，而是入睡后被键盘、触摸板或蓝牙设备反复唤醒。SleepGuard 提供两层保障：在需要时阻止睡眠，并在意外唤醒后自动补睡。
 
@@ -20,11 +20,11 @@ SleepGuard 是一款常驻 macOS 菜单栏的睡眠守护工具：**左键点击
 
 ### 右键：切换模式 · Right click: switch modes
 
-右键菜单切换三种常驻模式：
+右键菜单切换三种情景模式：
 
-*The right-click menu switches between three persistent modes:*
+*The right-click menu switches between three scene profiles:*
 
-| 模式 · Mode | 系统睡眠 · System sleep | 屏幕休眠 / 屏保 · Display sleep / screensaver | 适用场景 · When to use |
+| 情景模式 · Profile | 系统睡眠 · System sleep | 屏幕休眠 / 屏保 · Display sleep / screensaver | 适用场景 · When to use |
 | --- | --- | --- | --- |
 | 能工智人使用中 · Working | 阻止 · Blocked | 阻止 · Blocked | 人坐在桌前，屏幕必须一直亮 · You're at the desk and need the screen on |
 | 人工智能使用中 · AI Running | 阻止 · Blocked | **立即关屏 · Screen off immediately** | 跑长任务、下模型，切过去就直接熄屏 · Long tasks / model downloads; the screen turns off at once |
