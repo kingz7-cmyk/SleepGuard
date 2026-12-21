@@ -12,11 +12,11 @@ jobs:
     runs-on: macos-14
     steps:
       - uses: actions/checkout@v4
-      - name: 编译通用二进制
+      - name: 编译通用二进制 · Build universal binary
         run: UNIVERSAL=1 ./scripts/build-app.sh
-      - name: 打包
+      - name: 打包 · Package
         run: ditto -c -k --keepParent build/SleepGuard.app SleepGuard.zip
-      - name: 发布
+      - name: 发布 · Publish release
         uses: softprops/action-gh-release@v2
         with:
           files: SleepGuard.zip

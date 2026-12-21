@@ -11,9 +11,9 @@ jobs:
     runs-on: macos-14
     steps:
       - uses: actions/checkout@v4
-      - name: 编译通用二进制
+      - name: 编译通用二进制 · Build universal binary
         run: UNIVERSAL=1 ./scripts/build-app.sh
-      - name: 校验产物
+      - name: 校验产物 · Verify build
         run: |
           lipo -archs build/SleepGuard.app/Contents/MacOS/SleepGuard
           codesign -dv build/SleepGuard.app 2>&1 | head -3
