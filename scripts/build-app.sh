@@ -30,6 +30,7 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/SleepGuard"
 cp "$ROOT/Resources/Info.plist" "$APP/Contents/Info.plist"
+cp "$ROOT/Resources/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
 
 # 本地 ad-hoc 签名，够本机运行；对外分发需要 Developer ID 与公证
 codesign --force --deep --sign - "$APP" >/dev/null
@@ -39,6 +40,9 @@ if [ -n "$CLEANUP" ]; then
     rm -rf "$ROOT/build/SleepGuard.app"
     ditto "$APP" "$ROOT/build/SleepGuard.app"
     xattr -cr "$ROOT/build/SleepGuard.app" 2>/dev/null || true
+    # ExFAT 会为每个文件生成 ._xxx 附属文件，别把垃圾带进发版包
+    find "$ROOT/build/SleepGuard.app" -name '._*' -delete 2>/dev/null || true
+    find "$ROOT/build/SleepGuard.app" -name '.__*' -delete 2>/dev/null || true
     rm -rf "$CLEANUP"
     APP="$ROOT/build/SleepGuard.app"
 fi

@@ -16,7 +16,26 @@ SleepGuard 是一款常驻 macOS 菜单栏的睡眠守护工具：**左键点击
 
 左键点一下：弹出一个 5 秒倒计时，结束后进入睡眠并启动内置守护，同时把当前模式归位到「该休息一会儿了」。倒计时期间再点一次菜单栏图标、或点面板上的「取消」，都不会睡。
 
+<p align="center">
+  <img src="docs/countdown-light.png" width="360" alt="浅色倒计时面板 · Light countdown panel">
+  <img src="docs/countdown-dark.png" width="360" alt="深色倒计时面板 · Dark countdown panel">
+</p>
+
+倒计时面板是一张暖白圆角卡片（`#F6F5F1`，带 18px 周期的极淡竖纹）：一圈墨色进度环捧着等宽大数字，三层薄阴影把卡片托在桌面上，字体是 MiSans。这套取值来自 `MG 素材库/规范/参考/style-rules.md` 的「锤科官网」规范（干净 + 稍拟物化 + 只有文字/物件/光），所以录像时和其他 MG 画面是同一套视觉语言。
+
+顶部「月亮 + 睡眠守护」这一行，居中基准是**文字而不是整组**：`CTLineGetBoundsWithOptions(..., .useGlyphPathBounds)` 取四字的真实墨迹宽，让墨迹中心对齐卡片中线（实测落在 519.5，与进度环、大数字同轴），月亮作为浅色前缀挂在字左侧。把图标宽度也算进居中会稳定把字推到中线右边 9pt 以上——人眼判断这行正不正看的是字，所以一眼就是歪的。另有一处 `-2pt` 实测补偿：`NSTextField` 的实际绘制比 `CTLine` 墨迹稳定右偏约 3pt，不补会让字心落在 526。
+
+面板浮在所有窗口之上，全屏应用前面也能出现。配色跟随系统外观自动切换：白天是暖白亮卡，夜里换成深灰卡（`#3E3E45 → #232327` 渐变，底部一道暗边、顶部 3pt 天光用竖向渐变淡出（alpha 0.06，只提亮边缘不结成一条带），阴影加重到 `0 10px 22px .26` / `0 32px 70px .30`）。暗色卡同样带 18px 竖纹，用 alpha 0.008 的半透明白叠在深底上（亮色版是差 4/255 的实色 `#F2F1ED`）——0.018 在深底上会明显像百叶窗。
+
+天光那段有个坑：`NSGradient.draw(in:angle:)` 在 `angle: 90` 时把起始色放在**底边**，天光会变成「上暗下亮、下沿硬切回底色」的一条灰带（像个 bug 但不会报错）；要亮在顶部必须写 `angle: -90`。亮色版 `topHighlight` 的 alpha 是 0，这段根本不执行，所以它从来不会有这个问题。
+
+渲染上有两处要紧的实现：卡面（阴影/底色/竖纹/描边）画一次缓存成位图，进度环只重绘自己那块区域——否则大模糊阴影每帧重算，CPU 会飙到 190%。
+
 *Left-click: a 5-second countdown appears, then the Mac goes to sleep and the built-in guard starts, while the mode resets to "Resting". Clicking the menu-bar icon again or hitting "Cancel" during the countdown aborts it.*
+
+*The countdown is a warm-white card (`#F6F5F1` with an 18px pinstripe) — an ink-coloured ring gauge around a tabular-figure numeral, lifted by three soft shadow layers, set in MiSans. The values come from the "Smartisan-official" style guide in my MG asset library, so a recording matches the rest of my motion-graphics footage.*
+
+*It floats above all windows including full-screen apps, and follows the system appearance: warm white by day, a dark gradient card (`#3E3E45 → #232327`) at night. The countdown is a fixed 5 seconds; cancel it from the card or by clicking the menu-bar icon again.*
 
 ### 右键：切换模式 · Right click: switch modes
 
@@ -109,11 +128,50 @@ make install
 make app          # 产物在 build/SleepGuard.app · output: build/SleepGuard.app
 ```
 
+### App 图标 · App icon
+
+图标是脚本画出来的，不靠设计稿，改配色改符号只要改脚本：
+
+```bash
+swift scripts/make-icon.swift sleep /tmp/icon.png   # 1024×1024 PNG
+```
+
+画面是**城墙夜景**：下方一段有砖石质感的城墙（含垛口、无压顶砖），夜空里一轮满月，墙头插一杆三角旗。无外环。
+
+<p align="center">
+  <img src="docs/icon-sleep.png" width="160" alt="SleepGuard 图标 · App icon">
+</p>
+
+坐标系 y 轴向上，墙底固定在 y=100，所以 `wallTop` **越大墙越高**——"把墙降下去"是把这个数改小，别改反。
+
+几个踩过的点：
+
+- **不要压顶石**。墙顶就该是最上一排砖的顶棱。让砖行正好落在墙顶（`brickH = (wallTop - 100) / 行数`，垛口高度取砖高的整数倍），墙才是"砌到这儿就停了"，而不是"被迫盖了一条水泥带"。垛口高度不是砖高整数倍时，顶上一排会被切成半块砖，远看很脏。
+- **立体感靠砖的四道棱，不靠砖面渐变**。上棱白 0.065、左棱白 0.035、下棱黑 0.17、右棱黑 0.075，再加侧光 `-45°`。砖面铺平滑上下渐变正是塑料味的来源。
+- **砖色是中性偏冷的灰**（R 0.98 / G 1.00 / B 1.06），不是暖砖色——暖调版在深色夜景里会跳成"陶土"。
+- 砖宽带一点不齐（`±5`）、每块砖一片随机明暗斑、粒 / 旧痕 / 斑驳都只压在墙面 clip 内，否则会溢到夜空里形成一条拱形暗影。
+- 旗是**三点直线的三角旗**，不用贝塞尔带弧度——弧度在小尺寸下只会读成"皱"；直边三角在 32px 下仍然是个三角。
+- 夜空光晕必须用 `CGGradient` + `drawRadialGradient`，用带 alpha 的 `NSGradient` 会在深底上整片发黑。
+
+当前参数：墙顶 400、垛口顶 475、砖 96×37.5（墙身 8 行、垛口 2 行）、月亮中心 (352, 752) r118、旗杆 461→610、旗 138×80。
+
+`Resources/AppIcon.icns` 由这张图按 16/32/128/256/512 + @2x 出 iconset 再 `iconutil -c icns` 生成，`Info.plist` 里 `CFBundleIconFile` 指向 `AppIcon`，`build-app.sh` 负责拷进包。
+
+> 旗杆上的月牙、以及更早的"月壤 + 凹刻月牙"都已被否。原因是月牙与"睡眠"的关联在 32px 下读不出来，且与月亮重复。
+
 ## 开机自启 · Launch at login
 
 `make install` 已经写入 `~/Library/LaunchAgents/com.zhuyi.sleepguard.plist`。手动安装的话，自己写一份同样的 plist，把 `ProgramArguments` 指向应用内的 `Contents/MacOS/SleepGuard`，`RunAtLoad` 设为 `true` 即可。
 
 *`make install` writes `~/Library/LaunchAgents/com.zhuyi.sleepguard.plist`. For a manual install, create the same plist pointing `ProgramArguments` at `Contents/MacOS/SleepGuard` inside the app and set `RunAtLoad` to `true`.*
+
+### 外部触发睡眠（kill -USR1）
+
+```bash
+kill -USR1 $(pgrep -x SleepGuard)     # 等价于点一下菜单栏左键：5 秒倒计时 → 睡眠
+```
+
+`SIGUSR1` 在 App 里由 `DispatchSourceSignal` 接住并转给 `forceSleep()`。**必须保留这段注册**：POSIX 里 `SIGUSR1` 的默认动作是「终止进程」，没有处理器时这条命令不会睡，而是直接把守护杀掉；又因为 LaunchAgent 是 `RunAtLoad`（不是 `KeepAlive`），被杀后不会自己回来。2026-12-25 晚上就是这样：发完信号机器没睡，守护也消失了。
 
 ## 卸载 · Uninstall
 
